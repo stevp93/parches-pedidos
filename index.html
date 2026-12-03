@@ -86,6 +86,9 @@ li .gratis { color: var(--ok); font-weight: 600; font-size: 12px; white-space: n
 .nota.cumple { background: var(--nuevo-bg); color: var(--nuevo); }
 .nota.obs { background: var(--bg); }
 .nota.cierre { color: var(--muted); padding: 0; }
+.nota.wa { background: var(--ok-bg); color: var(--ok); }
+.nota.wa-espera { background: var(--bg); color: var(--muted); }
+.nota.wa-mal { background: var(--mal-bg); color: var(--mal); font-weight: 600; }
 .aviso { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--mal-bg); color: var(--mal); font-size: 14px; display: none; }
 .acceso { max-width: 420px; margin: 8vh auto 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
   padding: 20px; box-shadow: var(--sombra); }
@@ -171,7 +174,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 20px
   </form>
 </dialog>
 <div id="mensaje" class="mensaje" role="status" hidden></div>
-<footer>Se actualiza sola cada 10 segundos. Con <b>En camino</b>, <b>Entregado</b> o <b>Cancelar</b> el cliente recibe el aviso por WhatsApp en menos de un minuto. También sirve escribirle al bot desde el número del equipo: <b>#P12 en camino</b>, <b>#P12 entregado</b> o <b>#P12 cancelado</b> y el motivo.<br><button id="salir" type="button" class="enlace">Olvidar la clave en este equipo</button></footer>
+<footer>Se actualiza sola cada 10 segundos. Con <b>En camino</b>, <b>Entregado</b> o <b>Cancelar</b> el cliente recibe el aviso por WhatsApp en menos de un minuto (en el pedido se ve si ya salió). También sirve escribirle al bot desde el número del equipo: <b>#P12 en camino</b>, <b>#P12 entregado</b> o <b>#P12 cancelado</b> y el motivo.<br><button id="salir" type="button" class="enlace">Olvidar la clave en este equipo</button></footer>
 
 <script>
 (function () {
@@ -250,6 +253,14 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 20px
     if (p.estado === 'en_camino' && p.en_camino) notas += '<div class="nota cierre">Salió a las ' + esc(p.en_camino) + '</div>';
     if (p.estado === 'entregado') notas += '<div class="nota cierre">✅ Entregado a las ' + esc(p.cerrado) + (p.sellos ? ' · sumó ' + esc(p.sellos) + ' sello' + (p.sellos == 1 ? '' : 's') : '') + '</div>';
     if (p.estado === 'cancelado') notas += '<div class="nota cierre">❌ Cancelado a las ' + esc(p.cerrado) + (p.motivo_cancelacion ? ': ' + esc(p.motivo_cancelacion) : '') + '</div>';
+    // Aviso por WhatsApp al cliente (solo cuando el estado se cambió desde esta página).
+    var av = p.aviso;
+    if (av && av.situacion) {
+      var que = av.estado === 'en_camino' ? '«va en camino»' : av.estado === 'entregado' ? '«entregado»' : '«cancelado»';
+      if (av.situacion === 'enviado') notas += '<div class="nota wa">📩 Aviso ' + que + ' enviado al cliente a las ' + esc(av.hora) + '</div>';
+      else if (av.situacion === 'pendiente') notas += '<div class="nota wa-espera">⏳ Enviando aviso ' + que + ' al cliente…' + (av.motivo ? ' (' + esc(av.motivo) + ')' : '') + '</div>';
+      else notas += '<div class="nota wa-mal">⚠️ No se pudo avisar al cliente por WhatsApp' + (av.motivo ? ': ' + esc(av.motivo) : '') + '. Escríbele directamente.</div>';
+    }
     return '<article class="tarjeta ' + esc(p.estado) + (recien ? ' recien' : '') + '">' +
       '<div class="fila"><span class="num">#P' + esc(p.pedido) + '</span><span class="tiempo' + claseTiempo + '" data-ts="' + esc(activo ? p.creado_ts : '') + '">' + esc(tiempo) + '</span></div>' +
       '<div class="cliente">' + esc(p.cliente || 'Sin nombre') + '</div>' +
