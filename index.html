@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Pedidos en vivo</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍺</text></svg>">
+<style>
+:root {
+  --bg: #f4f2ee; --panel: #ffffff; --ink: #1d1b18; --muted: #6b665e; --line: #e4e0d8;
+  --nuevo: #c2410c; --nuevo-bg: #fff4ec; --camino: #1d4ed8; --camino-bg: #eef3ff;
+  --ok: #15803d; --ok-bg: #edf8f0; --mal: #b91c1c; --mal-bg: #fdf0f0; --alerta: #b45309;
+  --sombra: 0 1px 2px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131210; --panel: #1d1b18; --ink: #f2efe9; --muted: #a39d93; --line: #2f2c27;
+    --nuevo: #fb923c; --nuevo-bg: #2a1d14; --camino: #7aa2ff; --camino-bg: #161d2e;
+    --ok: #4ade80; --ok-bg: #14231a; --mal: #f87171; --mal-bg: #2a1616; --alerta: #fbbf24;
+    --sombra: 0 1px 2px rgba(0,0,0,.4);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131210; --panel: #1d1b18; --ink: #f2efe9; --muted: #a39d93; --line: #2f2c27;
+  --nuevo: #fb923c; --nuevo-bg: #2a1d14; --camino: #7aa2ff; --camino-bg: #161d2e;
+  --ok: #4ade80; --ok-bg: #14231a; --mal: #f87171; --mal-bg: #2a1616; --alerta: #fbbf24;
+  --sombra: 0 1px 2px rgba(0,0,0,.4);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line);
+  padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+h1 span { color: var(--muted); font-weight: 500; }
+.chip { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+.chip.abierto { color: var(--ok); background: var(--ok-bg); border-color: transparent; }
+.chip.cerrado { color: var(--mal); background: var(--mal-bg); border-color: transparent; }
+.vivo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.punto { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.vivo.ok .punto { animation: latido 2s infinite; }
+.vivo.error .punto { background: var(--mal); }
+@keyframes latido { 0%, 100% { opacity: 1 } 50% { opacity: .25 } }
+.espacio { flex: 1; }
+button { font: inherit; font-size: 13px; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 6px 10px; cursor: pointer; min-height: 34px; }
+button[aria-pressed="true"] { border-color: var(--ok); color: var(--ok); }
+main { padding: 16px; max-width: 1400px; margin: 0 auto; }
+.cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.cifra { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; box-shadow: var(--sombra); }
+.cifra b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.cifra small { color: var(--muted); font-size: 12px; }
+.columnas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px;
+  display: flex; align-items: center; gap: 8px; }
+section h2 .n { font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--ink); }
+.lista { display: grid; gap: 10px; }
+.vacio { color: var(--muted); font-size: 14px; padding: 14px; border: 1px dashed var(--line); border-radius: 12px; text-align: center; }
+.tarjeta { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 12px;
+  padding: 12px 14px; box-shadow: var(--sombra); }
+.tarjeta.nuevo { border-left-color: var(--nuevo); }
+.tarjeta.en_camino { border-left-color: var(--camino); }
+.tarjeta.entregado { border-left-color: var(--ok); opacity: .85; }
+.tarjeta.cancelado { border-left-color: var(--mal); opacity: .7; }
+.tarjeta.recien { animation: destello 1.2s ease-in-out 3; }
+@keyframes destello { 50% { background: var(--nuevo-bg); } }
+.fila { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.num { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.tiempo { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tiempo.tarde { color: var(--alerta); }
+.tiempo.muy-tarde { color: var(--mal); }
+.cliente { font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
+.contacto { font-size: 13px; color: var(--muted); }
+.contacto a { color: inherit; }
+.lugar { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--bg); font-weight: 600; overflow-wrap: anywhere; }
+.lugar small { display: block; font-weight: 400; color: var(--muted); }
+ul { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; }
+li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+li:last-child { border-bottom: 0; }
+li .gratis { color: var(--ok); font-weight: 600; font-size: 12px; white-space: nowrap; }
+.etiqueta { font-size: 11px; font-weight: 700; color: var(--nuevo); background: var(--nuevo-bg); border-radius: 6px; padding: 1px 6px; margin-left: 6px; white-space: nowrap; }
+.total { margin-top: 8px; display: flex; justify-content: space-between; font-weight: 700; }
+.nota { margin-top: 8px; font-size: 13px; padding: 6px 8px; border-radius: 8px; }
+.nota.cumple { background: var(--nuevo-bg); color: var(--nuevo); }
+.nota.obs { background: var(--bg); }
+.nota.cierre { color: var(--muted); padding: 0; }
+.aviso { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--mal-bg); color: var(--mal); font-size: 14px; display: none; }
+.acceso { max-width: 420px; margin: 8vh auto 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 20px; box-shadow: var(--sombra); }
+.acceso h2 { margin: 0 0 6px; font-size: 18px; }
+.acceso p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+.acceso input { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); margin-bottom: 10px; }
+.acceso button { width: 100%; min-height: 42px; font-weight: 600; background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.acceso .acceso-error { color: var(--mal); margin: 10px 0 0; min-height: 1em; }
+.enlace { background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 4px; min-height: 0; font-size: 12px; }
+[hidden] { display: none !important; }
+.acciones { display: flex; gap: 8px; margin-top: 12px; }
+.acciones button { flex: 1; min-height: 44px; font-weight: 600; font-size: 14px; }
+.acciones .btn-cancelar { flex: 0 0 auto; color: var(--mal); }
+.btn-camino { background: var(--camino); border-color: var(--camino); color: var(--panel); }
+.btn-entregado { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.btn-peligro { background: var(--mal); border-color: var(--mal); color: var(--panel); }
+button:disabled { opacity: .6; cursor: progress; }
+dialog { border: 1px solid var(--line); border-radius: 14px; padding: 20px; width: calc(100% - 32px); max-width: 420px;
+  background: var(--panel); color: var(--ink); box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+dialog::backdrop { background: rgba(0,0,0,.5); }
+dialog h2 { margin: 0 0 8px; font-size: 18px; letter-spacing: -.01em; }
+dialog p { margin: 0 0 10px; font-size: 15px; }
+dialog label { display: block; font-size: 14px; font-weight: 600; margin-top: 6px; }
+dialog textarea { display: block; width: 100%; margin-top: 6px; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; }
+.dlg-botones { display: flex; gap: 8px; margin-top: 14px; }
+.dlg-botones button { flex: 1; min-height: 44px; font-weight: 600; }
+.mensaje { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20; width: max-content; max-width: calc(100% - 32px);
+  background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 10px; font-size: 14px; box-shadow: var(--sombra); }
+footer { color: var(--muted); font-size: 12px; text-align: center; padding: 20px 16px 28px; }
+@media (max-width: 980px) { .columnas { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+  .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  header { padding: 10px 16px; }
+  .ocultable { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titulo">Pedidos <span>en vivo</span></h1>
+  <span id="estado-negocio" class="chip" hidden></span>
+  <span id="vivo" class="vivo ok" hidden><span class="punto"></span><span id="vivo-texto">En vivo</span></span>
+  <span class="espacio"></span>
+  <button id="sonido" type="button" aria-pressed="false">🔔 Activar sonido</button>
+</header>
+<main>
+  <form id="acceso" class="acceso" hidden>
+    <h2>Clave de acceso</h2>
+    <p>Viene en el enlace que te compartieron. Se guarda en este equipo para no pedirla otra vez.</p>
+    <input id="clave" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required minlength="20" placeholder="Pega aquí la clave" aria-label="Clave de acceso">
+    <button type="submit">Entrar</button>
+    <p id="acceso-error" class="acceso-error" role="alert"></p>
+  </form>
+  <div id="panel" hidden>
+  <p id="aviso" class="aviso" role="alert"></p>
+  <div class="cifras">
+    <div class="cifra"><b id="c-pedidos">0</b><small>Pedidos de hoy</small></div>
+    <div class="cifra"><b id="c-ventas">$0</b><small>Ventas de hoy</small></div>
+    <div class="cifra"><b id="c-activos">0</b><small>Por entregar</small></div>
+    <div class="cifra"><b id="c-entregados">0</b><small>Entregados hoy</small></div>
+  </div>
+  <div class="columnas">
+    <section><h2>Nuevos <span class="n" id="n-nuevo">0</span></h2><div class="lista" id="l-nuevo"><div class="vacio">Cargando…</div></div></section>
+    <section><h2>En camino <span class="n" id="n-en_camino">0</span></h2><div class="lista" id="l-en_camino"><div class="vacio">Cargando…</div></div></section>
+    <section><h2>Cerrados · 24 h <span class="n" id="n-cerrado">0</span></h2><div class="lista" id="l-cerrado"><div class="vacio">Cargando…</div></div></section>
+  </div>
+  </div>
+</main>
+<dialog id="dlg" aria-labelledby="dlg-titulo">
+  <form id="dlg-form">
+    <h2 id="dlg-titulo"></h2>
+    <p id="dlg-texto"></p>
+    <label id="dlg-motivo-caja" hidden>Motivo de la cancelación (el cliente lo verá)
+      <textarea id="dlg-motivo" rows="2" maxlength="200" placeholder="Ej.: no había nadie en el local"></textarea>
+    </label>
+    <p id="dlg-error" class="acceso-error" role="alert"></p>
+    <div class="dlg-botones">
+      <button type="button" id="dlg-volver">Volver</button>
+      <button type="submit" id="dlg-si"></button>
+    </div>
+  </form>
+</dialog>
+<div id="mensaje" class="mensaje" role="status" hidden></div>
+<footer>Se actualiza sola cada 10 segundos. Con <b>En camino</b>, <b>Entregado</b> o <b>Cancelar</b> el cliente recibe el aviso por WhatsApp en menos de un minuto. También sirve escribirle al bot desde el número del equipo: <b>#P12 en camino</b>, <b>#P12 entregado</b> o <b>#P12 cancelado</b> y el motivo.<br><button id="salir" type="button" class="enlace">Olvidar la clave en este equipo</button></footer>
+
+<script>
+(function () {
+  // Supabase: la llave publicable puede ir en una página pública; sin la clave de acceso no devuelve nada.
+  var SUPABASE_URL = 'https://aszuposotgzksurxryxw.supabase.co';
+  var LLAVE_PUBLICA = 'sb_publishable_dV1xTJwgNaS_vIJ1KaYPEQ_W4tNB8qQ';
+  var GUARDADA = 'parches-pedidos-clave';
+  var CADA_MS = 10000;
+  var clave = '';
+  var porId = {};
+  var accion = null;
+  var temporizador = null;
+
+  var vistos = null;          // ids de pedidos nuevos ya mostrados (null = primera carga)
+  var sonidoActivo = false;
+  var audio = null;
+  var ultimaOk = Date.now();
+  var fallos = 0;
+  var pendientes = 0;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var peso = function (v) {
+    return '$' + String(Math.round(Number(v) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  };
+  var telefono = function (d) {
+    d = String(d || '');
+    var m = d.match(/^57(\d{3})(\d{3})(\d{4})$/);
+    return m ? '+57 ' + m[1] + ' ' + m[2] + ' ' + m[3] : '+' + d;
+  };
+  var hace = function (ts) {
+    var min = Math.max(0, Math.floor((Date.now() / 1000 - ts) / 60));
+    if (min < 1) return { t: 'ahora', min: 0 };
+    if (min < 60) return { t: 'hace ' + min + ' min', min: min };
+    var h = Math.floor(min / 60);
+    return { t: 'hace ' + h + ' h ' + (min % 60) + ' min', min: min };
+  };
+
+  function acciones(p) {
+    var id = esc(p.pedido);
+    if (p.estado === 'nuevo') {
+      return '<div class="acciones"><button type="button" class="btn-camino" data-accion="en_camino" data-pedido="' + id + '">🛵 En camino</button>' +
+        '<button type="button" class="btn-cancelar" data-accion="cancelado" data-pedido="' + id + '">Cancelar</button></div>';
+    }
+    if (p.estado === 'en_camino') {
+      return '<div class="acciones"><button type="button" class="btn-entregado" data-accion="entregado" data-pedido="' + id + '">✅ Entregado</button>' +
+        '<button type="button" class="btn-cancelar" data-accion="cancelado" data-pedido="' + id + '">Cancelar</button></div>';
+    }
+    return '';
+  }
+
+  function tarjeta(p, recien) {
+    var activo = p.estado === 'nuevo' || p.estado === 'en_camino';
+    var t = hace(p.creado_ts);
+    var claseTiempo = !activo ? '' : t.min >= 30 ? ' muy-tarde' : t.min >= 15 ? ' tarde' : '';
+    var tiempo = activo ? t.t : (p.creado || '').slice(11);
+    var contacto = p.contacto
+      ? '<a href="tel:+' + esc(p.contacto) + '">' + esc(telefono(p.contacto)) + '</a> · <a href="https://wa.me/' + esc(p.contacto) + '" target="_blank" rel="noopener">WhatsApp</a>'
+      : 'Sin número de contacto';
+    var lugar = esc(p.centro_comercial) + ' · Local ' + esc(p.local) + (p.piso ? ' · ' + (/piso/i.test(p.piso) ? esc(p.piso) : 'Piso ' + esc(p.piso)) : '');
+    var extra = [];
+    if (p.referencia) extra.push(esc(p.referencia));
+    if (p.recibe_nombre || p.recibe_telefono) extra.push('Recibe: ' + esc([p.recibe_nombre, p.recibe_telefono].filter(Boolean).join(' · ')));
+    var productos = (p.productos || []).map(function (i) {
+      var valor = i.tipo === 'venta' ? peso(i.subtotal)
+        : '<span class="gratis">' + (i.tipo === 'cumple' ? 'Regalo cumpleaños' : 'Gratis tarjeta') + '</span>';
+      return '<li><span>' + esc(i.cantidad) + ' × ' + esc(i.nombre) + (i.agregado ? '<span class="etiqueta">agregado</span>' : '') + '</span><span>' + valor + '</span></li>';
+    }).join('');
+    var notas = '';
+    if (p.regalo_cumple && activo) notas += '<div class="nota cumple">🎂 Regalo de cumpleaños: pedir la cédula física al entregar.</div>';
+    if (p.observaciones) notas += '<div class="nota obs">' + esc(p.observaciones) + '</div>';
+    if (p.estado === 'en_camino' && p.en_camino) notas += '<div class="nota cierre">Salió a las ' + esc(p.en_camino) + '</div>';
+    if (p.estado === 'entregado') notas += '<div class="nota cierre">✅ Entregado a las ' + esc(p.cerrado) + (p.sellos ? ' · sumó ' + esc(p.sellos) + ' sello' + (p.sellos == 1 ? '' : 's') : '') + '</div>';
+    if (p.estado === 'cancelado') notas += '<div class="nota cierre">❌ Cancelado a las ' + esc(p.cerrado) + (p.motivo_cancelacion ? ': ' + esc(p.motivo_cancelacion) : '') + '</div>';
+    return '<article class="tarjeta ' + esc(p.estado) + (recien ? ' recien' : '') + '">' +
+      '<div class="fila"><span class="num">#P' + esc(p.pedido) + '</span><span class="tiempo' + claseTiempo + '" data-ts="' + esc(activo ? p.creado_ts : '') + '">' + esc(tiempo) + '</span></div>' +
+      '<div class="cliente">' + esc(p.cliente || 'Sin nombre') + '</div>' +
+      '<div class="contacto">' + contacto + '</div>' +
+      '<div class="lugar">' + lugar + (extra.length ? '<small>' + extra.join('<br>') + '</small>' : '') + '</div>' +
+      '<ul>' + productos + '</ul>' +
+      '<div class="total"><span>' + (activo ? 'Cobrar contraentrega' : 'Total') + '</span><span>' + peso(p.total) + '</span></div>' +
+      notas + acciones(p) + '</article>';
+  }
+
+  function pintar(d) {
+    if (!d || !Array.isArray(d.pedidos)) return false;
+    var grupos = { nuevo: [], en_camino: [], cerrado: [] };
+    porId = {};
+    d.pedidos.forEach(function (p) { porId[p.pedido] = p; });
+    d.pedidos.forEach(function (p) { (grupos[p.estado] || grupos.cerrado).push(p); });
+    grupos.nuevo.sort(function (a, b) { return a.creado_ts - b.creado_ts; });
+    grupos.en_camino.sort(function (a, b) { return a.creado_ts - b.creado_ts; });
+
+    var nuevosIds = grupos.nuevo.map(function (p) { return p.pedido; });
+    var recientes = vistos === null ? [] : nuevosIds.filter(function (id) { return vistos.indexOf(id) === -1; });
+    vistos = (vistos || []).concat(nuevosIds.filter(function (id) { return (vistos || []).indexOf(id) === -1; }));
+
+    Object.keys(grupos).forEach(function (k) {
+      $('n-' + k).textContent = grupos[k].length;
+      $('l-' + k).innerHTML = grupos[k].length
+        ? grupos[k].map(function (p) { return tarjeta(p, recientes.indexOf(p.pedido) !== -1); }).join('')
+        : '<div class="vacio">' + (k === 'nuevo' ? 'Sin pedidos nuevos' : k === 'en_camino' ? 'Nada en camino' : 'Nada en las últimas 24 h') + '</div>';
+    });
+
+    var hoy = d.hoy || {};
+    $('c-pedidos').textContent = hoy.pedidos || 0;
+    $('c-ventas').textContent = peso(hoy.ventas);
+    $('c-activos').textContent = grupos.nuevo.length + grupos.en_camino.length;
+    $('c-entregados').textContent = hoy.entregados || 0;
+    $('titulo').innerHTML = esc(d.negocio || 'Pedidos') + ' <span>· pedidos en vivo</span>';
+    var chip = $('estado-negocio');
+    chip.textContent = d.abierto_ahora ? 'Abierto' : 'Cerrado';
+    chip.className = 'chip ' + (d.abierto_ahora ? 'abierto' : 'cerrado');
+    chip.title = d.horario || '';
+    chip.hidden = false;
+
+    if (recientes.length) avisarNuevos(recientes.length);
+    return true;
+  }
+
+  function avisarNuevos(n) {
+    pendientes += n;
+    document.title = '(' + pendientes + ') Pedido nuevo · Pedidos en vivo';
+    if (sonidoActivo) pitar();
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { pendientes = 0; document.title = 'Pedidos en vivo'; }
+  });
+  window.addEventListener('focus', function () { pendientes = 0; document.title = 'Pedidos en vivo'; });
+
+  function pitar() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.25].forEach(function (inicio) {
+        var o = audio.createOscillator(), g = audio.createGain();
+        o.type = 'sine'; o.frequency.value = 880;
+        g.gain.setValueAtTime(0.0001, audio.currentTime + inicio);
+        g.gain.exponentialRampToValueAtTime(0.3, audio.currentTime + inicio + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + inicio + 0.2);
+        o.connect(g); g.connect(audio.destination);
+        o.start(audio.currentTime + inicio); o.stop(audio.currentTime + inicio + 0.22);
+      });
+    } catch (e) { /* sin sonido */ }
+  }
+  $('sonido').addEventListener('click', function () {
+    sonidoActivo = !sonidoActivo;
+    this.setAttribute('aria-pressed', String(sonidoActivo));
+    this.textContent = sonidoActivo ? '🔔 Sonido activado' : '🔔 Activar sonido';
+    if (sonidoActivo) pitar();
+  });
+
+  function estadoConexion(ok, mensaje) {
+    $('vivo').className = 'vivo ' + (ok ? 'ok' : 'error');
+    $('vivo-texto').textContent = ok ? 'En vivo' : 'Sin conexión';
+    var aviso = $('aviso');
+    aviso.style.display = mensaje ? 'block' : 'none';
+    aviso.textContent = mensaje || '';
+  }
+
+  function refrescarTiempos() {
+    Array.prototype.forEach.call(document.querySelectorAll('.tiempo[data-ts]'), function (el) {
+      var ts = Number(el.getAttribute('data-ts'));
+      if (!ts) return;
+      var t = hace(ts);
+      el.textContent = t.t;
+      el.className = 'tiempo' + (t.min >= 30 ? ' muy-tarde' : t.min >= 15 ? ' tarde' : '');
+    });
+  }
+
+  function guardarClave(k) {
+    try { localStorage.setItem(GUARDADA, k); return true; } catch (e) { return false; }
+  }
+  function olvidarClave() {
+    try { localStorage.removeItem(GUARDADA); } catch (e) { /* nada */ }
+  }
+  function leerClave() {
+    var m = location.hash.match(/[#&]k=([^&]+)/) || location.search.match(/[?&]k=([^&]+)/);
+    if (m) {
+      var k = decodeURIComponent(m[1]).trim();
+      // Si quedó guardada, se quita del enlace para que no se vea en pantalla.
+      if (guardarClave(k)) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* nada */ } }
+      return k;
+    }
+    try { return localStorage.getItem(GUARDADA) || ''; } catch (e) { return ''; }
+  }
+
+  function pedirClave(mensaje) {
+    if (temporizador) { clearInterval(temporizador); temporizador = null; }
+    $('panel').hidden = true;
+    $('estado-negocio').hidden = true;
+    $('vivo').hidden = true;
+    $('acceso').hidden = false;
+    $('acceso-error').textContent = mensaje || '';
+    $('clave').value = '';
+    $('clave').focus();
+  }
+
+  function actualizar() {
+    fetch(SUPABASE_URL + '/rest/v1/rpc/tablero_con_clave', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'apikey': LLAVE_PUBLICA, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_clave: clave })
+    })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        if (d && d.error === 'clave_invalida') {
+          olvidarClave();
+          pedirClave('Esa clave no sirve. Revisa que esté completa.');
+          return;
+        }
+        if (!pintar(d)) throw new Error('respuesta sin pedidos');
+        fallos = 0; ultimaOk = Date.now(); estadoConexion(true, '');
+      })
+      .catch(function () {
+        fallos += 1;
+        var seg = Math.round((Date.now() - ultimaOk) / 1000);
+        estadoConexion(false, 'No pude actualizar los pedidos (hace ' + seg + ' s). Revisa el internet; sigo intentando…');
+      });
+  }
+
+  function entrar(k) {
+    clave = k;
+    $('acceso-error').textContent = '';
+    $('acceso').hidden = true;
+    $('panel').hidden = false;
+    $('vivo').hidden = false;
+    vistos = null;
+    actualizar();
+    if (!temporizador) temporizador = setInterval(actualizar, CADA_MS);
+  }
+
+  $('acceso').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var k = $('clave').value.trim();
+    if (!k) return;
+    guardarClave(k);
+    entrar(k);
+  });
+  $('salir').addEventListener('click', function () {
+    olvidarClave();
+    clave = '';
+    pedirClave('');
+  });
+
+  // ---- Cambiar el estado de un pedido (misma clave; el aviso al cliente lo envía n8n) ----
+  var TEXTOS = {
+    en_camino: { boton: '🛵 Sí, va en camino', clase: 'btn-camino', hecho: 'va en camino' },
+    entregado: { boton: '✅ Sí, se entregó', clase: 'btn-entregado', hecho: 'quedó entregado' },
+    cancelado: { boton: 'Cancelar pedido', clase: 'btn-peligro', hecho: 'quedó cancelado' }
+  };
+
+  function abrirDialogo(id, nuevo) {
+    var p = porId[id];
+    if (!p || !TEXTOS[nuevo]) return;
+    accion = { id: id, estado: nuevo };
+    var nombre = p.cliente || 'el cliente';
+    var titulo = '', texto = '';
+    if (nuevo === 'en_camino') {
+      titulo = '¿Sale el pedido #P' + id + '?';
+      texto = 'Le avisamos a ' + nombre + ' por WhatsApp que va en camino. Se cobra ' + peso(p.total) + ' contraentrega.';
+    } else if (nuevo === 'entregado') {
+      titulo = '¿Se entregó el pedido #P' + id + '?';
+      texto = 'Confirma que ' + nombre + ' lo recibió y pagó ' + peso(p.total) + '.' +
+        (p.sellos ? ' Se le suman ' + p.sellos + ' sello' + (p.sellos == 1 ? '' : 's') + ' a su tarjeta y le avisamos por WhatsApp.' : ' Le avisamos por WhatsApp.') +
+        (p.regalo_cumple ? ' Lleva regalo de cumpleaños: ¿verificaste la cédula?' : '');
+    } else {
+      titulo = '¿Cancelar el pedido #P' + id + '?';
+      texto = 'Se cancela, los productos vuelven al inventario y le avisamos a ' + nombre + ' por WhatsApp con el motivo.';
+    }
+    $('dlg-titulo').textContent = titulo;
+    $('dlg-texto').textContent = texto;
+    $('dlg-motivo-caja').hidden = nuevo !== 'cancelado';
+    $('dlg-motivo').value = '';
+    $('dlg-error').textContent = '';
+    $('dlg-si').textContent = TEXTOS[nuevo].boton;
+    $('dlg-si').className = TEXTOS[nuevo].clase;
+    $('dlg-si').disabled = false;
+    $('dlg-volver').disabled = false;
+    var dlg = $('dlg');
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    if (nuevo === 'cancelado') $('dlg-motivo').focus();
+  }
+
+  function cerrarDialogo() {
+    var dlg = $('dlg');
+    if (dlg.close) dlg.close(); else dlg.removeAttribute('open');
+    accion = null;
+  }
+
+  var tMensaje = null;
+  function mostrarMensaje(texto) {
+    var el = $('mensaje');
+    el.textContent = texto;
+    el.hidden = false;
+    clearTimeout(tMensaje);
+    tMensaje = setTimeout(function () { el.hidden = true; }, 6000);
+  }
+
+  function cambiarEstado(ev) {
+    ev.preventDefault();
+    if (!accion) return;
+    var a = accion;
+    var motivo = $('dlg-motivo').value.trim();
+    if (a.estado === 'cancelado' && motivo.length < 3) {
+      $('dlg-error').textContent = 'Escribe el motivo de la cancelación.';
+      $('dlg-motivo').focus();
+      return;
+    }
+    $('dlg-si').disabled = true;
+    $('dlg-volver').disabled = true;
+    $('dlg-error').textContent = '';
+    var boton = $('dlg-si').textContent;
+    $('dlg-si').textContent = 'Guardando…';
+    fetch(SUPABASE_URL + '/rest/v1/rpc/cambiar_estado_con_clave', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'apikey': LLAVE_PUBLICA, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_clave: clave, p_pedido: a.id, p_estado: a.estado, p_motivo: a.estado === 'cancelado' ? motivo : null })
+    })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (r) {
+        if (r && r.error === 'clave_invalida') {
+          cerrarDialogo();
+          olvidarClave();
+          pedirClave('La clave ya no sirve. Pide el enlace nuevo.');
+          return;
+        }
+        if (!r || r.ok !== true) {
+          $('dlg-error').textContent = (r && r.detalle) || 'No se pudo cambiar el estado.';
+          $('dlg-si').textContent = boton;
+          $('dlg-si').disabled = false;
+          $('dlg-volver').disabled = false;
+          actualizar();
+          return;
+        }
+        cerrarDialogo();
+        mostrarMensaje(r.sin_cambio
+          ? 'El pedido #P' + a.id + ' ya ' + TEXTOS[a.estado].hecho.replace('quedó ', 'estaba ').replace('va ', 'iba ') + '.'
+          : '✔ Pedido #P' + a.id + ' ' + TEXTOS[a.estado].hecho + '. El cliente recibe el aviso por WhatsApp en menos de un minuto.');
+        actualizar();
+      })
+      .catch(function () {
+        $('dlg-error').textContent = 'No se pudo guardar. Revisa el internet e inténtalo de nuevo.';
+        $('dlg-si').textContent = boton;
+        $('dlg-si').disabled = false;
+        $('dlg-volver').disabled = false;
+      });
+  }
+
+  document.querySelector('.columnas').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('button[data-accion]') : null;
+    if (b) abrirDialogo(Number(b.getAttribute('data-pedido')), b.getAttribute('data-accion'));
+  });
+  $('dlg-form').addEventListener('submit', cambiarEstado);
+  $('dlg-volver').addEventListener('click', cerrarDialogo);
+  $('dlg').addEventListener('cancel', function () { accion = null; });
+
+  // Si se abre otro enlace con clave estando la página abierta.
+  window.addEventListener('hashchange', function () {
+    if (!/[#&]k=/.test(location.hash)) return;
+    var k = leerClave();
+    if (k) entrar(k);
+  });
+
+  var inicial = leerClave();
+  if (inicial) entrar(inicial); else pedirClave('');
+  setInterval(refrescarTiempos, 30000);
+})();
+</script>
+</body>
+</html>
